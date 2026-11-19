@@ -57,8 +57,9 @@ Supported layer formats:
 - GeoJSON
 
 #### WMS layers
+{: #wms-layers }
 
-[Web Map Service](https://wikipedia.org/wiki/Web_Map_Service) layers are added to a package by dropping a JSON file with extension `.wms` into the zip. Although these layers are online, they are configured through the offline map system:
+[Web Map Service](https://wikipedia.org/wiki/Web_Map_Service) layers are added to a package by dropping a JSON file with extension `.wms` into the zip. Although these layers are online, they are configured through the offline map system. They are drawn live from the server, so they need a network connection and nothing is stored for offline use.
 
 ```json
 {
@@ -66,6 +67,32 @@ Supported layer formats:
   "service": "https://basemap.nationalmap.gov/arcgis/services/USGSHydroCached/MapServer/WMSServer"
 }
 ```
+
+| Field     | Type   | Purpose |
+| --------- | ------ | ------- |
+| `layer`   | string | Required. The layer's `<Name>` exactly as the service publishes it. |
+| `service` | string | Required. The WMS endpoint URL, without a query string or trailing `?`. |
+
+Rules for a `.wms` file:
+
+- The file is a single JSON **object**. It is not wrapped in an array (unlike [`layers.json`](#layers-json), which is an array).
+- Each file describes one layer. To add several WMS layers, add several `.wms` files with different names and list each in `layers.json`.
+- A file that is not a JSON object, or that is missing `layer` or `service`, is not loaded.
+
+**Finding the layer name.** Open the service's capabilities document by adding `?SERVICE=WMS&REQUEST=GetCapabilities` to the service URL, and copy the `<Name>` of the layer you want. Use the `<Name>`, not the `<Title>`: names are often short codes such as `0` or `by_dtk25`, and they differ from one service to the next. A name the service does not publish loads without error but draws nothing.
+
+**Coordinate system.** The map uses Web Mercator, so the service should list `EPSG:3857` among its coordinate systems in the same document.
+
+**Scale limits.** Many services only draw a layer within a range of map scales, published as `MinScaleDenominator` and `MaxScaleDenominator` (or `ScaleHint`) in the capabilities document. Outside that range the server returns an empty image and the layer appears blank. For example, the Bavarian 1:25,000 topographic map below is only drawn between 1:500 and 1:75,000, so it is invisible until the map is zoomed in to about town level:
+
+```json
+{
+  "layer": "by_dtk25",
+  "service": "https://geoservices.bayern.de/od/wms/dtk/v1/dtk25"
+}
+```
+
+If a WMS layer shows nothing, check in this order: the device is online, the layer is switched on in the Map Layers page, the map is inside the area the service covers, and the map is zoomed in far enough to be within the service's scale limits.
 
 ### 1.2 Adding a `layers.json`
 {: #layers-json }
@@ -91,7 +118,7 @@ When draw order, opacity, layer names or place-lookup participation matter, add 
 
 | Field      | Type    | Purpose |
 | ---------- | ------- | ------- |
-| `filename` | string  | A filename in the zip belonging to the layer — typically the primary display file (`.geojson`, `.shp`, `.mbtiles`, `.tif`, `.kml`, etc.). The runtime takes the **basename** to locate companion files. |
+| `filename` | string  | A filename in the zip belonging to the layer — typically the primary display file (`.geojson`, `.shp`, `.mbtiles`, `.tif`, `.kml`, `.wms`, etc.). The runtime takes the **basename** to locate companion files. |
 | `name`     | string  | Human-readable layer name shown in the UI. Not needed when `names` is present. |
 | `names`    | object  | Layer name per language, keyed by BCP 47 tag (`en`, `fr`, `pt-BR`), with an optional `default` entry. Use either `name` or `names`. |
 | `active`   | boolean | Whether the layer is visible when the package is first loaded. |
